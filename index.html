@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Hay log</title>
+<meta name="claude:search" content="A hay net weight log for horses. Type the weight of a filled hay net for each horse; the app subtracts the empty net and saves the hay. Shows totals per horse by day, week, month and year. Green and hay-yellow phone layout with a drawn hay net for each horse. Also a feed tracker or haynet calculator.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f0cb46">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hay log">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10211a);--ink:light-dark(#173526,#eef3e6);--soft:light-dark(#53675b,#a9bcaf);--line:light-dark(#d5ddd7,#2f473b);--field:light-dark(#fff,#1a3026);--hay:#f0cb46;--on:#173526;--btn:light-dark(#173526,#f0cb46);--btnink:light-dark(#fff,#173526);--red:light-dark(#b3261a,#ff9d8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+main,.in{max-width:680px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+h1{font-size:34px;line-height:1.05;margin:0}h2{font-size:24px;line-height:1.15;margin:0;overflow-wrap:anywhere}
+p{margin:0}button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px}
+input,select{width:100%;background:var(--field);border:1.5px solid var(--soft);padding:8px 12px}
+button{border:0;background:none;padding:8px 14px;cursor:pointer;touch-action:manipulation}
+.go{background:var(--btn);color:var(--btnink);font-weight:650}.line{border:1.5px solid var(--soft)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.soft{color:var(--soft);font-size:15px}.err{color:var(--red);font-size:15px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--hay);color:var(--on);padding:calc(18px + env(safe-area-inset-top)) 0 14px}
+.days{display:flex;align-items:center;gap:4px;margin:10px -10px 0}
+.days button{font-size:26px;line-height:1;width:48px}.days button:disabled{opacity:.3}
+.days label{flex:1;position:relative;text-align:center;font-weight:650;min-height:44px;display:grid;place-items:center;border-radius:8px}
+.days input{position:absolute;inset:0;opacity:0;height:100%}
+.days label:focus-within{outline:3px solid var(--on)}
+#seg{display:flex;margin-top:14px;border:1.5px solid var(--on);border-radius:8px;overflow:hidden}
+#seg button{flex:1;border-radius:0;padding:8px 2px}#seg [aria-pressed=true]{background:var(--on);color:var(--hay);font-weight:650}
+</style>
+<header><div class="in">
+<h1 id="title">Hay log</h1>
+<div class="days" id="days"><button id="prev" aria-label="Previous day">‹</button><label><span id="dayname"></span><input type="date" id="day" aria-label="Choose a day"></label><button id="next" aria-label="Next day">›</button></div>
+<div id="seg" hidden></div>
+</div></header>
+
+<style>
+.horse{display:grid;grid-template-columns:84px 1fr;gap:4px 16px;padding:20px 0;border-bottom:1.5px solid var(--line)}
+.horse>svg{width:84px;height:118px;color:var(--ink)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.top b{font-size:24px;white-space:nowrap}
+.horse form{display:grid;grid-template-columns:1fr auto;gap:8px;margin:10px 0 4px}
+.nets{list-style:none;margin:6px 0 0;padding:0;grid-column:1/-1}
+.nets button{width:100%;display:flex;justify-content:space-between;gap:10px;text-align:start;padding:10px 0;border-top:1px solid var(--line);border-radius:0}
+.lvl{transition:transform .5s cubic-bezier(.2,.8,.3,1)}
+.warn{background:#b3261a;color:#fff;padding:12px 16px}
+</style>
+<p class="warn" id="nosave" role="alert" hidden>This browser is not letting the app save. Turn off private browsing, or entries will be lost when you close it.</p>
+<main id="today"></main>
+
+<style>
+#totals{padding-top:12px}.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}th,td{padding:12px 0 12px 8px;text-align:right;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+th:first-child{text-align:left;padding-left:0;white-space:normal;min-width:68px;font-size:15px;font-weight:600}thead th{font-size:15px;white-space:normal;overflow-wrap:anywhere;vertical-align:bottom}
+td b{font-size:16px}td small{display:block;color:var(--soft);font-size:13px}
+</style>
+<main id="totals" hidden></main>
+
+<style>
+#setup section{padding:22px 0;border-bottom:1.5px solid var(--line);display:grid;gap:12px}
+.pair{display:grid;grid-template-columns:1fr 112px;gap:8px;align-items:end}.pair label,.f{display:grid;gap:4px;font-size:15px}
+.pair input{font-size:17px}.rm{justify-self:start;padding-inline:0;color:var(--red);font-size:15px}.row{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<main id="setup" hidden></main>
+
+<style>
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:2}
+nav div{display:flex;max-width:680px;margin:auto}nav button{flex:1;min-height:60px;color:var(--soft);border-radius:0;border-top:4px solid transparent}
+nav [aria-current=page]{color:var(--ink);font-weight:700;border-color:var(--hay)}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:440px;margin:auto;background:#173526;color:#fff;border:1px solid #53675b;border-radius:8px;padding:6px 6px 6px 16px;display:flex;align-items:center;justify-content:space-between;min-height:56px;z-index:3}
+#toast button{color:var(--hay);font-weight:700}
+dialog{border:0;border-radius:12px;background:var(--bg);color:var(--ink);width:min(420px,calc(100% - 32px));padding:20px}dialog::backdrop{background:#0009}
+dialog form{display:grid;gap:14px}
+</style>
+<nav aria-label="Main"><div><button data-v="today">Log</button><button data-v="totals">Totals</button><button data-v="setup">Settings</button></div></nav>
+<div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
+<dialog id="ed" aria-labelledby="edt"><form id="edf"><h2 id="edt">Edit net</h2>
+<label class="f">Horse<select id="eh"></select></label><label class="f">Day<input type="date" id="edd" required></label>
+<label class="f">Filled net, kg<input id="eg" inputmode="decimal" autocomplete="off"></label><label class="f">Empty net, kg<input id="en" inputmode="decimal" autocomplete="off"></label>
+<p class="err" id="ee" role="alert"></p>
+<div class="row"><button class="go">Save changes</button><button type="button" class="line" id="ec">Cancel</button><button type="button" class="rm" id="ex">Delete</button></div></form></dialog>
+
+<script>
+{
+const KEY='haylog.v1',$=i=>document.getElementById(i),pad=n=>String(n).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),now=()=>iso(new Date());
+const date=s=>{const[y,m,d]=s.split('-');return new Date(+y,m-1,+d)};
+const shift=(s,n)=>{const d=date(s);d.setDate(d.getDate()+n);return iso(d)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+// Weights are stored as whole grams, so totals never drift.
+const grams=s=>{s=String(s).trim().replace(',','.');return /^(\d+\.?\d*|\.\d+)$/.test(s)?Math.round(s*1000):NaN};
+const kg=g=>(g/1000).toFixed(2).replace(/0$/,'');
+const plain=g=>String(g/1000);
+const fmt=(s,o)=>date(s).toLocaleDateString('en-GB',o);
+const fresh=()=>({v:1,net:500,horses:[1,2,3].map(n=>({id:'h'+n,name:'Horse '+n,net:null})),log:[]});
+const whole=n=>Number.isInteger(n)&&n>=0;
+const valid=d=>d&&whole(d.net)&&Array.isArray(d.horses)&&Array.isArray(d.log)&&d.horses.every(h=>h&&typeof h.id=='string'&&typeof h.name=='string'&&(h.net===null||whole(h.net)))&&d.log.every(e=>e&&typeof e.id=='string'&&/^\d{4}-\d\d-\d\d$/.test(e.d)&&whole(e.gross)&&whole(e.net)&&e.gross>e.net&&d.horses.some(h=>h.id===e.h));
+
+let db,view='today',day=null,per='day',shown=40,drafts={},undo=null,timer,editing;
+const load=()=>{try{const raw=localStorage.getItem(KEY);if(!raw)return fresh();const d=JSON.parse(raw);if(valid(d))return d;localStorage.setItem(KEY+'.damaged',raw)}catch(e){}return fresh()};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));$('nosave').hidden=true}catch(e){$('nosave').hidden=false}};
+const cur=()=>day||now(),active=()=>db.horses.filter(h=>!h.gone),netOf=h=>h.net??db.net,hay=e=>e.gross-e.net;
+const check=(g,n)=>Number.isNaN(g)?'Enter the weight as a number, such as 5.4.':g>100000?'That is over 100 kg. Check the weight.':g<=n?'The filled net must weigh more than the empty net ('+kg(n)+' kg).':'';
+function toast(t,back){$('toast').firstElementChild.textContent=t;$('undo').hidden=!back;undo=back;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,back?7000:3500)}
+
+const SHAPE='M42 26C20 32 8 56 10 80c2 22 16 34 32 34s30-12 32-34c2-24-10-48-32-54z';
+let mesh='';for(let i=-120;i<200;i+=13)mesh+=`M${i} 20l100 100M${i} 120l100-100`;
+const picture=(id,f)=>`<svg viewBox="0 0 84 118" aria-hidden="true"><clipPath id="c${id}"><path d="${SHAPE}"/></clipPath><g clip-path="url(#c${id})"><rect class="lvl" y="26" width="84" height="90" fill="#f0cb46" style="transform:translateY(${(1-f)*90}px)"/><path d="${mesh}" stroke="currentColor" stroke-width="1.6" fill="none"/></g><path d="${SHAPE}M42 27C36 18 36 12 42 5c6 7 6 13 0 22" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>`;
+
+function hint(h){const v=drafts[h.id]||'',g=grams(v),n=netOf(h);return v&&g>n?`${kg(g)} − ${kg(n)} net = <b>${kg(g-n)} kg hay</b>`:`Takes off ${kg(n)} kg for the net`}
+function drawToday(){
+  const d=cur(),t=now(),hs=db.horses.filter(h=>!h.gone||db.log.some(e=>e.h===h.id&&e.d===d));
+  $('dayname').textContent=(d===t?'Today, ':d===shift(t,-1)?'Yesterday, ':'')+fmt(d,{weekday:'short',day:'numeric',month:'short',...(d.slice(0,4)!==t.slice(0,4)&&{year:'numeric'})});
+  $('day').value=d;$('day').max=t;$('next').disabled=d>=t;
+  const sums=hs.map(h=>db.log.reduce((s,e)=>s+(e.h===h.id&&e.d===d?hay(e):0),0)),top=Math.max(...sums,1);
+  $('today').innerHTML=hs.map((h,i)=>{const es=db.log.filter(e=>e.h===h.id&&e.d===d).sort((a,b)=>a.t.localeCompare(b.t));
+    return `<section class="horse">${picture(i,sums[i]/top)}<div><div class="top"><h2>${esc(h.name)}</h2><b>${kg(sums[i])} kg</b></div>
+    <form data-h="${esc(h.id)}" novalidate><input id="w-${esc(h.id)}" inputmode="decimal" autocomplete="off" placeholder="Filled net, kg" aria-label="Filled net weight for ${esc(h.name)}, kg" value="${esc(drafts[h.id]||'')}"><button class="go">Add net</button></form><p class="soft" aria-live="polite">${hint(h)}</p></div>
+    <ul class="nets">${es.map(e=>`<li><button data-e="${esc(e.id)}" aria-label="Edit net, ${kg(hay(e))} kg hay"><span>${esc(e.t)} <span class="soft">${kg(e.gross)} − ${kg(e.net)} net</span></span><span><b>${kg(hay(e))} kg</b> <span class="soft">Edit</span></span></button></li>`).join('')}</ul></section>`}).join('')||'<p style="padding:32px 0">No horses yet. Add one in Settings.</p>';
+}
+const PERS={day:'Day',week:'Week',month:'Month',year:'Year'};
+const bucket=d=>per==='day'?d:per==='week'?shift(d,-((date(d).getDay()+6)%7)):per==='month'?d.slice(0,7):d.slice(0,4);
+function label(k){const here=k===bucket(now()),y=k.slice(0,4)!==now().slice(0,4)?{year:'numeric'}:{};
+  if(per==='day')return here?'Today':fmt(k,{weekday:'short',day:'numeric',month:'short',...y});
+  if(per==='week')return here?'This week':'From '+fmt(k,{day:'numeric',month:'short',...y});
+  if(per==='month')return fmt(k+'-01',{month:'long',year:'numeric'});return k}
+const big=g=>per==='month'||per==='year'?(g/1000).toFixed(1):kg(g);
+function totals(){const m=new Map();for(const e of db.log){const k=bucket(e.d);if(!m.has(k))m.set(k,{});const c=m.get(k)[e.h]??={sum:0,days:new Set()};c.sum+=hay(e);c.days.add(e.d)}return[...m].sort((a,b)=>b[0].localeCompare(a[0]))}
+function drawTotals(){
+  $('seg').innerHTML=Object.entries(PERS).map(([k,v])=>`<button data-p="${k}" aria-pressed="${k===per}">${v}</button>`).join('');
+  const rows=totals(),hs=db.horses.filter(h=>!h.gone||db.log.some(e=>e.h===h.id));
+  $('totals').innerHTML=rows.length?`<p class="soft">Kilograms of hay, with the net taken off.${per==='day'?'':' The smaller figure is the average per day logged.'}</p><div class="scroll"><table><thead><tr><th scope="col">${PERS[per]}</th>${hs.map(h=>`<th scope="col">${esc(h.name)}</th>`).join('')}<th scope="col">All</th></tr></thead><tbody>${rows.slice(0,shown).map(([k,r])=>`<tr><th scope="row">${label(k)}</th>${hs.map(h=>{const c=r[h.id];return c?`<td><b>${big(c.sum)}</b>${per==='day'?'':`<small>${(c.sum/c.days.size/1000).toFixed(1)}/day</small>`}</td>`:'<td class="soft">–</td>'}).join('')}<td><b>${big(Object.values(r).reduce((s,c)=>s+c.sum,0))}</b></td></tr>`).join('')}</tbody></table></div>${rows.length>shown?'<p style="padding:16px 0"><button class="line" id="more">Show older</button></p>':''}`:'<p style="padding:24px 0">Nothing logged yet. Add a net on the Log screen and its totals appear here.</p>';
+}
+const framed=window.top!==window.self;
+function drawSetup(){
+  $('setup').innerHTML=`<section><h2>Empty net weight</h2><label class="f">Taken off every net, kg<input id="net" inputmode="decimal" autocomplete="off" value="${plain(db.net)}"></label><p class="soft">Changes apply to nets you add from now on. Nets already logged keep the weight they were saved with.</p><p class="err" id="se" role="alert"></p></section>
+  <section><h2>Horses</h2>${active().map(h=>`<div><div class="pair"><label>Name<input id="n-${esc(h.id)}" data-name="${esc(h.id)}" maxlength="30" autocomplete="off" value="${esc(h.name)}"></label><label>Own net, kg<input id="o-${esc(h.id)}" data-own="${esc(h.id)}" inputmode="decimal" autocomplete="off" placeholder="${plain(db.net)}" value="${h.net===null?'':plain(h.net)}"></label></div><button class="rm" data-rm="${esc(h.id)}" aria-label="Remove ${esc(h.name)}">Remove</button></div>`).join('')}<p class="soft">Fill in “Own net” only if that horse uses a heavier or lighter net.</p>
+  <div class="row"><button class="line" id="addh">Add a horse</button>${db.horses.filter(h=>h.gone).map(h=>`<button class="line" data-back="${esc(h.id)}">Bring back ${esc(h.name)}</button>`).join('')}</div></section>
+  <section><h2>Backup</h2>${framed?'<p class="soft">Saving files works in the installed version of the app.</p>':'<p class="soft">Everything is stored only on this phone. Save a backup now and then.</p><div class="row"><button class="line" id="bk">Save backup</button><button class="line" id="csv">Export spreadsheet</button><button class="line" id="rs">Restore backup</button></div><input type="file" id="file" accept=".json,application/json" hidden>'}<p class="err" id="be" role="alert"></p></section>`;
+}
+function draw(){
+  for(const v of['today','totals','setup'])$(v).hidden=v!==view;
+  $('title').textContent={today:'Hay log',totals:'Totals',setup:'Settings'}[view];$('days').hidden=view!=='today';$('seg').hidden=view!=='totals';
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  ({today:drawToday,totals:drawTotals,setup:drawSetup})[view]();
+}
+const commit=()=>{save();draw()};
+const drop=id=>{const e=db.log.find(x=>x.id===id);db.log=db.log.filter(x=>x!==e);commit();toast('Net deleted',()=>{db.log.push(e);commit()})};
+
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;draw();scrollTo(0,0)}};
+$('undo').onclick=()=>{$('toast').hidden=true;undo?.();undo=null};
+const go=d=>{day=!d||d>=now()?null:d;draw()};
+$('prev').onclick=()=>go(shift(cur(),-1));$('next').onclick=()=>go(shift(cur(),1));$('day').onchange=e=>go(e.target.value);
+$('day').onclick=e=>{try{e.target.showPicker()}catch(x){}};
+$('seg').onclick=e=>{const p=e.target.dataset.p;if(p){per=p;shown=40;draw()}};
+$('totals').onclick=e=>{if(e.target.id==='more'){shown+=40;draw()}};
+
+$('today').oninput=e=>{const f=e.target.form,h=db.horses.find(x=>x.id===f.dataset.h);drafts[h.id]=e.target.value;const p=f.nextElementSibling;p.className='soft';p.innerHTML=hint(h)};
+$('today').onsubmit=e=>{e.preventDefault();const f=e.target,h=db.horses.find(x=>x.id===f.dataset.h),g=grams(f.elements[0].value),n=netOf(h),bad=check(g,n);
+  if(bad){const p=f.nextElementSibling;p.className='err';p.textContent=bad;f.elements[0].focus();return}
+  const w=new Date(),en={id:uid(),h:h.id,d:cur(),t:pad(w.getHours())+':'+pad(w.getMinutes()),gross:g,net:n};
+  db.log.push(en);delete drafts[h.id];document.activeElement?.blur();commit();toast(`${h.name}: ${kg(g-n)} kg added`,()=>{db.log=db.log.filter(x=>x.id!==en.id);commit()});navigator.storage?.persist?.().catch(()=>{})};
+$('today').onclick=e=>{const b=e.target.closest('[data-e]');if(!b)return;editing=db.log.find(x=>x.id===b.dataset.e);
+  $('eh').innerHTML=db.horses.filter(h=>!h.gone||h.id===editing.h).map(h=>`<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('');
+  $('eh').value=editing.h;$('edd').value=editing.d;$('edd').max=now();$('eg').value=plain(editing.gross);$('en').value=plain(editing.net);$('ee').textContent='';$('ed').showModal()};
+$('ec').onclick=()=>$('ed').close();$('ex').onclick=()=>{$('ed').close();drop(editing.id)};
+$('edf').onsubmit=e=>{e.preventDefault();const g=grams($('eg').value),n=grams($('en').value),bad=Number.isNaN(n)?'Enter the empty net weight, or 0.':check(g,n);if(bad){$('ee').textContent=bad;return}
+  const x=db.log.find(y=>y.id===editing.id);if(x)Object.assign(x,{h:$('eh').value,d:$('edd').value,gross:g,net:n});$('ed').close();commit();toast('Changes saved')};
+
+$('setup').onchange=e=>{const t=e.target,{name,own}=t.dataset;if(t.id==='file')return restore(t);
+  const h=db.horses.find(x=>x.id===(name||own));$('se').textContent='';
+  if(name){if(!t.value.trim()){t.value=h.name;return}h.name=t.value.trim()}
+  else{const g=own&&!t.value.trim()?null:grams(t.value);if(g!==null&&(Number.isNaN(g)||g>20000)){toast('Enter the net weight in kg, such as 0.5');t.value=own?(h.net===null?'':plain(h.net)):plain(db.net);return}
+    if(own)h.net=g;else{db.net=g;document.querySelectorAll('[data-own]').forEach(i=>i.placeholder=plain(g))}}
+  save();toast('Saved')};
+$('setup').onclick=e=>{const b=e.target.closest('button');if(!b)return;const{rm,back}=b.dataset;
+  if(rm){const old=structuredClone(db.horses),h=db.horses.find(x=>x.id===rm);if(db.log.some(x=>x.h===rm))h.gone=true;else db.horses=db.horses.filter(x=>x!==h);commit();toast(h.name+' removed',()=>{db.horses=old;commit()})}
+  else if(back){delete db.horses.find(x=>x.id===back).gone;commit()}
+  else if(b.id==='addh'){const h={id:uid(),name:'Horse '+(active().length+1),net:null};db.horses.push(h);commit();$('n-'+h.id).select()}
+  else if(b.id==='bk')give('hay-log-backup-'+now()+'.json',JSON.stringify(db),'application/json');
+  else if(b.id==='csv'){const q=s=>'"'+(/^[=+\-@]/.test(s)?"'":'')+s.replace(/"/g,'""')+'"';give('hay-log-'+now()+'.csv','\ufeffDate,Time,Horse,Filled net kg,Empty net kg,Hay kg\r\n'+[...db.log].sort((a,c)=>(a.d+a.t).localeCompare(c.d+c.t)).map(x=>[x.d,x.t,q(db.horses.find(h=>h.id===x.h).name),plain(x.gross),plain(x.net),plain(hay(x))].join()).join('\r\n'),'text/csv')}
+  else if(b.id==='rs')$('file').click()};
+async function give(name,text,type){const f=new File([text],name,{type});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+async function restore(t){let d;try{d=JSON.parse(await t.files[0].text())}catch(e){}t.value='';
+  if(!valid(d)){$('be').textContent='That file is not a hay log backup. Choose a file named hay-log-backup.';return}
+  d.log.forEach(e=>e.t=/^\d\d:\d\d$/.test(e.t)?e.t:'00:00');const old=db;db=d;commit();toast('Backup restored',()=>{db=old;commit()})}
+
+let last=now();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&now()!==last){last=now();draw()}});
+addEventListener('storage',e=>{if(e.key===KEY){db=load();if(!$('ed').open)draw()}});
+const start=s=>{if(s?.drafts){drafts=s.drafts;view=s.view;day=s.day;per=s.per}db=load();save();draw()};
+window.claude?.hot?.snapshot?.(()=>({drafts,view,day,per}));
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start();
+if(!framed&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
