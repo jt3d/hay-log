@@ -104,12 +104,12 @@ const grams=s=>{s=String(s).trim().replace(',','.');return /^(\d+\.?\d*|\.\d+)$/
 const kg=g=>(g/1000).toFixed(2).replace(/0$/,'');
 const plain=g=>String(g/1000);
 const fmt=(s,o)=>date(s).toLocaleDateString('en-GB',o);
-const fresh=()=>({v:1,net:500,horses:[1,2,3].map(n=>({id:'h'+n,name:'Horse '+n,net:null})),log:[]});
+const fresh=()=>({v:2,net:650,horses:[1,2,3].map(n=>({id:'h'+n,name:'Horse '+n,net:null})),log:[]});
 const whole=n=>Number.isInteger(n)&&n>=0;
 const valid=d=>d&&whole(d.net)&&Array.isArray(d.horses)&&Array.isArray(d.log)&&d.horses.every(h=>h&&typeof h.id=='string'&&typeof h.name=='string'&&(h.net===null||whole(h.net)))&&d.log.every(e=>e&&typeof e.id=='string'&&/^\d{4}-\d\d-\d\d$/.test(e.d)&&whole(e.gross)&&whole(e.net)&&e.gross>e.net&&d.horses.some(h=>h.id===e.h));
 
 let db,view='today',day=null,per='day',shown=40,drafts={},undo=null,timer,editing;
-const load=()=>{try{const raw=localStorage.getItem(KEY);if(!raw)return fresh();const d=JSON.parse(raw);if(valid(d))return d;localStorage.setItem(KEY+'.damaged',raw)}catch(e){}return fresh()};
+const load=()=>{try{const raw=localStorage.getItem(KEY);if(!raw)return fresh();const d=JSON.parse(raw);if(valid(d)){if(d.v===1&&d.net===500&&!d.log.length)d.net=650;d.v=2;return d}localStorage.setItem(KEY+'.damaged',raw)}catch(e){}return fresh()};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));$('nosave').hidden=true}catch(e){$('nosave').hidden=false}};
 const cur=()=>day||now(),active=()=>db.horses.filter(h=>!h.gone),netOf=h=>h.net??db.net,hay=e=>e.gross-e.net;
 const check=(g,n)=>Number.isNaN(g)?'Enter the weight as a number, such as 5.4.':g>100000?'That is over 100 kg. Check the weight.':g<=n?'The filled net must weigh more than the empty net ('+kg(n)+' kg).':'';
